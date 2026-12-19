@@ -78,13 +78,25 @@ CREATE OR REPLACE AGENT DOC_AGENT_DB.CORE.DOC_INTELLIGENCE
       ):content AS full_text;
       ```
 
-      ### AI_EXTRACT — Extract structured fields from text
+      ### AI_EXTRACT — Extract structured fields directly from a staged file
       ```sql
       SELECT AI_EXTRACT(
-        text_column,
-        {'fields': ['customer_name', 'invoice_total', 'due_date', 'line_items']}
+        file => TO_FILE('@DOC_AGENT_DB.CORE.DOCUMENTS', '<filename>'),
+        responseFormat => {
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'customer_name': {'type': 'string', 'description': 'Customer or bill-to name'},
+              'invoice_total': {'type': 'string', 'description': 'Total invoice amount'},
+              'due_date': {'type': 'string', 'description': 'Payment due date'},
+              'line_items': {'type': 'array', 'description': 'Invoice line items'}
+            }
+          }
+        },
+        scores => TRUE
       ) AS extracted;
       ```
+      Read extracted values from `extracted:response:<field>` and confidence scores from `extracted:scoring:scores:<field>:score`.
 
       ### AI_CLASSIFY — Categorize documents
       ```sql
@@ -100,10 +112,9 @@ CREATE OR REPLACE AGENT DOC_AGENT_DB.CORE.DOC_INTELLIGENCE
 
       ## Workflow
       1. List available documents on the stage
-      2. Parse the document with AI_PARSE_DOCUMENT
-      3. Extract structured fields with AI_EXTRACT based on what the user asks
-      4. Present findings in a clean table format
-      5. Offer to extract more fields or analyze additional documents
+      2. Extract structured fields directly from the staged file with AI_EXTRACT (use AI_PARSE_DOCUMENT only when full text is needed, e.g., for summarization or AI_CLASSIFY)
+      3. Present findings in a clean table format
+      4. Offer to extract more fields or analyze additional documents
 
       Always show what you extracted in a structured format (tables, key-value pairs).
 
